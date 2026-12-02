@@ -1,0 +1,706 @@
+<title>Consola R Simulada</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Replica de la pantalla de Posit Cloud: barra lateral, barra de proyecto, menu,
+   barra de herramientas y tres paneles. La consola responde como asistente. */
+:root{
+  --banner:#1a6aa8; --page:#e9eaec; --panel:#ffffff; --bar:#f3f3f3;
+  --tabbar:#e3e4e6; --line:#c5c8cd; --line2:#dcdee1;
+  --ink:#1d1f22; --ink2:#484c52; --ink3:#767b82;
+  --blue:#4c83b6; --blue2:#3a6fa0; --link:#2a6ebb;
+  --inputblue:#2a4bd0; --sidehov:#eef1f5; --sidesel:#e4ebf3;
+  --green:#3f9150; --amber:#c98b2e;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);font-size:13px}
+.ic{width:16px;height:16px;flex:0 0 16px;color:var(--ink3)}
+.ic.sm{width:13px;height:13px;flex:0 0 13px}
+.car{font-size:9px;color:var(--ink3);margin-left:1px}
+
+/* ---------- banner ---------- */
+.banner{background:var(--banner);color:#fff;display:flex;align-items:center;gap:10px;
+  padding:9px max(16px,env(safe-area-inset-right,0px)) 9px max(16px,env(safe-area-inset-left,0px));
+  font-size:12.5px;line-height:1.35}
+.banner b{font-weight:600}
+.banner .x{margin-left:auto;background:none;border:0;color:#fff;font-size:18px;line-height:1;
+  cursor:pointer;padding:0 2px;opacity:.9}
+.banner .x:hover{opacity:1}
+
+/* ---------- armazon ---------- */
+.shell{display:flex;height:calc(100% - 38px);min-height:0}
+.side{width:236px;flex:0 0 236px;background:#fff;border-right:1px solid var(--line);
+  overflow:auto;padding:14px 0 20px;padding-left:max(0px,env(safe-area-inset-left,0px))}
+.brand{display:flex;align-items:center;gap:9px;padding:2px 12px 16px}
+.brand .mark{width:22px;height:22px;flex:0 0 22px}
+.brand span{font-size:15px;font-weight:600;color:#2b3137}
+.brand .coll{margin-left:auto;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);
+  display:grid;place-items:center;color:var(--ink3);font-size:12px;background:#fff}
+.side h4{margin:16px 0 6px;padding:0 14px;font-size:11.5px;font-weight:600;color:var(--ink3)}
+.side a{display:flex;align-items:center;gap:9px;padding:6px 14px;color:var(--ink2);
+  text-decoration:none;font-size:13px}
+.side a:hover{background:var(--sidehov)}
+.side a.sel{background:var(--sidesel);color:var(--ink)}
+.side a small{display:block;font-size:11px;color:var(--ink3)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--page)}
+
+/* ---------- barra de proyecto ---------- */
+.proj{display:flex;align-items:center;gap:9px;padding:9px 12px;background:#fff;
+  border-bottom:1px solid var(--line);flex-wrap:wrap}
+.proj .nm{font-size:17px;color:#2b3137}
+.proj .nm b{font-weight:600}
+.proj .hint{font-size:11.5px;color:var(--ink3);font-style:italic}
+.proj .sp{margin-left:auto}
+.ram{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ink2)}
+.proj .av{width:28px;height:28px;border-radius:50%;background:#8b949e;color:#fff;
+  display:grid;place-items:center;font-size:11px;font-weight:600}
+.proj .who{font-size:12.5px;color:var(--ink2)}
+
+/* ---------- menu y herramientas ---------- */
+.menu{display:flex;gap:1px;background:#fff;border-bottom:1px solid var(--line2);
+  padding:4px 8px;overflow-x:auto;scrollbar-width:none}
+.menu::-webkit-scrollbar{display:none}
+.menu span{padding:3px 8px;border-radius:3px;font-size:12.5px;white-space:nowrap}
+.menu span:hover{background:#eceef0}
+.tools{display:flex;align-items:center;gap:7px;background:var(--bar);
+  border-bottom:1px solid var(--line);padding:4px 9px;overflow-x:auto;scrollbar-width:none}
+.tools::-webkit-scrollbar{display:none}
+.tools .gf{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);
+  border-radius:3px;padding:3px 8px;min-width:200px;color:var(--ink3);font-size:12px}
+.tools .rv{margin-left:auto;color:var(--ink2);font-size:12.5px;white-space:nowrap;
+  padding-left:9px;border-left:1px solid var(--line)}
+.sep{width:1px;height:16px;background:var(--line);flex:0 0 1px}
+.tb{display:flex;align-items:center;gap:1px}
+
+/* ---------- paneles ---------- */
+.panes{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:7px}
+.col{display:grid;grid-template-rows:1fr 1fr;gap:7px;min-height:0}
+.pane{background:#fff;border:1px solid var(--line);border-radius:3px;display:flex;
+  flex-direction:column;min-height:0;overflow:hidden}
+.tabs{display:flex;align-items:stretch;background:var(--tabbar);
+  border-bottom:1px solid var(--line);padding-left:3px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:6px 11px;font-size:12.5px;color:var(--ink2);white-space:nowrap;align-self:center}
+.tab.on{background:#fff;color:var(--blue2);font-weight:600;align-self:stretch;
+  display:flex;align-items:center;border-left:1px solid var(--line);
+  border-right:1px solid var(--line);margin-bottom:-1px;border-bottom:1px solid #fff}
+.tab .cx{color:var(--ink3);margin-left:8px;font-size:12px}
+.panebtns{margin-left:auto;display:flex;align-items:center;gap:2px;padding:0 5px}
+.sub{display:flex;align-items:center;gap:7px;padding:4px 8px;border-bottom:1px solid var(--line2);
+  font-size:12px;color:var(--ink2);background:#fff}
+.sub .right{margin-left:auto;display:flex;align-items:center;gap:6px}
+.iconbtn{background:none;border:0;padding:3px;border-radius:3px;cursor:pointer;color:var(--ink3);
+  display:grid;place-items:center}
+.iconbtn:hover{background:#eceef0;color:var(--ink)}
+.iconbtn:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+
+/* ---------- consola ---------- */
+.console{flex:1;min-height:0;overflow:auto;padding:7px 10px 14px;font-family:var(--mono);
+  font-size:12.5px;line-height:1.45;color:var(--ink);white-space:pre-wrap;
+  word-break:break-word;cursor:text}
+.console .in{color:var(--inputblue)}
+.console .err{color:#b3261e}
+.console .wait{color:var(--ink3)}
+.console .paper{display:block}
+.row{display:flex;align-items:baseline}
+.pmt{color:var(--inputblue);font-family:var(--mono);font-size:12.5px;flex:0 0 auto;padding-right:6px}
+#cmd{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--inputblue);
+  font-family:var(--mono);font-size:12.5px;line-height:1.45;padding:0}
+#cmd::placeholder{color:#9aa0a6}
+
+/* ---------- environment ---------- */
+.envbar{display:flex;align-items:center;gap:7px;padding:4px 8px;border-bottom:1px solid var(--line2);
+  font-size:12px;color:var(--ink2);flex-wrap:wrap}
+.envbar .right{margin-left:auto;display:flex;align-items:center;gap:7px}
+.chip{border:1px solid var(--line);border-radius:3px;padding:1px 7px;background:#fff;
+  font-size:11.5px;color:var(--ink2)}
+.empty{flex:1;display:grid;place-items:center;color:var(--ink3);font-size:12.5px;padding:18px;
+  text-align:center}
+.srch{border:1px solid var(--line);border-radius:3px;padding:2px 7px;min-width:120px;height:21px}
+
+/* ---------- files ---------- */
+.ftools{display:flex;align-items:center;gap:9px;padding:4px 8px;border-bottom:1px solid var(--line2);
+  font-size:12px;color:var(--ink2);overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.ftools::-webkit-scrollbar{display:none}
+.ftools .it{display:flex;align-items:center;gap:4px;cursor:pointer;padding:2px 3px;border-radius:3px;
+  background:none;border:0;font:inherit;color:var(--ink2)}
+.ftools .it:hover{background:#eceef0}
+.ftools .right{margin-left:auto;display:flex;align-items:center;gap:7px}
+.crumb{display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:12.5px;color:var(--link);
+  border-bottom:1px solid var(--line2)}
+.crumb .right{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--ink3)}
+table.files{width:100%;border-collapse:collapse;font-size:12.5px}
+table.files th{text-align:left;font-weight:400;color:var(--ink2);padding:5px 8px;
+  border-bottom:1px solid var(--line2);font-size:12px}
+table.files td{padding:4px 8px;border-bottom:1px solid #f1f2f4;color:var(--ink2)}
+table.files td.n{color:var(--link)}
+.cbx{width:12px;height:12px;border:1px solid #9aa0a6;border-radius:2px;display:inline-block}
+.filewrap{flex:1;min-height:0;overflow:auto}
+.dragover{outline:2px dashed var(--link);outline-offset:-4px}
+
+@media (max-width:1000px){
+  html,body{height:auto}
+  .shell{display:block;height:auto}
+  .side{display:none}
+  .panes{grid-template-columns:1fr;
+    padding:7px max(7px,env(safe-area-inset-right,0px)) 7px max(7px,env(safe-area-inset-left,0px))}
+  .col{grid-template-rows:auto auto}
+  .pane.cons{min-height:440px}
+  .pane.small{min-height:190px}
+}
+@media (min-width:1001px){ .pane.cons{height:100%} }
+</style>
+
+<div class="banner" id="banner">
+  <span>Account owners can now enable <b>Posit Assistant</b>, an AI coding assistant for RStudio projects. Get started quickly with a free trial Posit AI subscription. <b>Learn more.</b></span>
+  <button class="x" id="closeBanner" aria-label="Cerrar aviso">&times;</button>
+</div>
+
+<div class="shell">
+  <nav class="side">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2 22 12 12 22 2 12Z" fill="#2b4a6f"/>
+        <path d="M12 6.5 17.5 12 12 17.5 6.5 12Z" fill="#75aadb"/>
+      </svg>
+      <span>Posit Cloud</span>
+      <span class="coll">&times;</span>
+    </div>
+
+    <h4>Spaces</h4>
+    <a href="#workspace"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.2"/><path d="M4.5 19c1.2-3.3 4-5 7.5-5s6.3 1.7 7.5 5"/></svg>Your Workspace</a>
+    <a href="#ex" class="sel"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="9" r="3"/><circle cx="16.5" cy="13" r="2.4"/><path d="M3.5 19c.9-2.6 3-4 5.5-4s4.6 1.4 5.5 4"/></svg><span>EX<small>Espacio de trabajo</small></span></a>
+    <a href="#new"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>New Space</a>
+
+    <h4>Learn</h4>
+    <a href="#guide"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M15 9l-2 5-5 2 2-5z"/></svg>Guide</a>
+    <a href="#new2"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4.5v9.5M12 17.5v2"/></svg>What's New</a>
+    <a href="#recipes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg>Recipes</a>
+    <a href="#cheats"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h6"/></svg>Cheatsheets</a>
+
+    <h4>Help</h4>
+    <a href="#status"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h4l2.5-6 4 12L16 12h5"/></svg>Current System Status</a>
+    <a href="#community"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16v10H9l-5 4z"/></svg>Posit Community</a>
+
+    <h4>Info</h4>
+    <a href="#plans"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v18M8 7h6.5a2.5 2.5 0 010 5h-5a2.5 2.5 0 000 5H16"/></svg>Plans &amp; Pricing</a>
+    <a href="#terms"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Terms and Conditions</a>
+  </nav>
+
+  <div class="main">
+    <div class="proj">
+      <div class="nm">EX&nbsp;/&nbsp;<b>Untitled Project</b></div>
+      <div class="hint">&larr; Click to name your project</div>
+      <div class="sp"></div>
+      <div class="ram">
+        <svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="#3f9150" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 12V4"/></svg>RAM
+      </div>
+      <button class="iconbtn" aria-label="Ajustes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></button>
+      <button class="iconbtn" aria-label="Mas opciones"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><circle cx="8" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg></button>
+      <div class="av">R</div>
+      <div class="who">Usuario</div>
+      <button class="iconbtn" aria-label="Contraer"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 14l6-6 6 6"/></svg></button>
+    </div>
+
+    <div class="menu">
+      <span>File</span><span>Edit</span><span>Code</span><span>View</span><span>Plots</span>
+      <span>Session</span><span>Build</span><span>Debug</span><span>Profile</span>
+      <span>Tools</span><span>Help</span>
+    </div>
+
+    <div class="tools">
+      <div class="tb">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.8"><circle cx="12" cy="12" r="7.5"/><path d="M12 8.5v7M8.5 12h7"/></svg><span class="car">&#9662;</span>
+      </div>
+      <div class="tb">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="1.7"><path d="M3 7h6l2 2h10v9H3z"/></svg><span class="car">&#9662;</span>
+      </div>
+      <div class="sep"></div>
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--link)" stroke-width="1.6"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></svg>
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--link)" stroke-width="1.6"><path d="M4 5h9l3 3v11H4z"/><path d="M8 19h12V9"/></svg>
+      <div class="sep"></div>
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#b9bdc2" stroke-width="1.6"><path d="M7 9V4h10v5M7 18H5v-6h14v6h-2M8 15h8v5H8z"/></svg>
+      <div class="sep"></div>
+      <div class="gf"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h12M13 7l5 5-5 5"/></svg>Go to file/function</div>
+      <div class="sep"></div>
+      <div class="tb">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg><span class="car">&#9662;</span>
+      </div>
+      <span style="font-size:12.5px;color:var(--ink)">Addins<span class="car">&#9662;</span></span>
+      <div class="rv">R 4.6.2<span class="car">&#9662;</span></div>
+    </div>
+
+    <div class="panes">
+      <!-- ============ CONSOLA ============ -->
+      <section class="pane cons">
+        <div class="tabs">
+          <div class="tab on">Console</div>
+          <div class="tab">Terminal <span class="cx">&times;</span></div>
+          <div class="tab">Background Jobs <span class="cx">&times;</span></div>
+          <div class="panebtns">
+            <svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14"/><path d="M3 12h18"/></svg>
+          </div>
+        </div>
+        <div class="sub">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--link)" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M8 13c2.5 2 5.5 2 8 0"/></svg>
+          <span class="car">&#9662;</span>
+          <span>R 4.6.2 &middot; /cloud/project/</span>
+          <svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="var(--link)" stroke-width="1.8"><path d="M14 4h6v6M20 4l-8 8M18 14v6H4V6h6"/></svg>
+          <div class="right">
+            <button class="iconbtn" aria-label="Buscar en la consola"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/></svg></button>
+            <button class="iconbtn" id="clearBtn" title="Limpiar consola (Ctrl+L)" aria-label="Limpiar consola">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14.5 3.5l3 3-6 6-3-3z"/><path d="M8.5 9.5l-3 6.5 6.5-3"/><path d="M5.5 16L3 21l5-2.5"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="console" id="console">
+<div>R version 4.6.2 (2026-10-29) -- "Diversified Portfolio"
+Copyright (C) 2026 The R Foundation for Statistical Computing
+Platform: x86_64-pc-linux-gnu
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+</div>
+          <div id="log"></div>
+          <div class="row">
+            <span class="pmt">&gt;</span>
+            <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false"
+                   placeholder="preguntame lo que quieras y pulsa Enter">
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ COLUMNA DERECHA ============ -->
+      <div class="col">
+        <section class="pane small">
+          <div class="tabs">
+            <div class="tab on">Environment</div>
+            <div class="tab">History</div>
+            <div class="tab">Connections</div>
+            <div class="tab">Tutorial</div>
+            <div class="panebtns">
+              <svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14"/><path d="M3 12h18"/></svg>
+            </div>
+          </div>
+          <div class="envbar">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="1.7"><path d="M3 7h6l2 2h10v9H3z"/></svg>
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--link)" stroke-width="1.6"><path d="M4 5h9l3 3v11H4z"/><path d="M8 19h12V9"/></svg>
+            <span>Import Dataset<span class="car">&#9662;</span></span>
+            <svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>
+            <span id="mem">129 MiB<span class="car">&#9662;</span></span>
+            <button class="iconbtn" aria-label="Limpiar entorno"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14.5 3.5l3 3-6 6-3-3z"/><path d="M8.5 9.5l-3 6.5 6.5-3"/><path d="M5.5 16L3 21l5-2.5"/></svg></button>
+            <div class="right">
+              <span>List<span class="car">&#9662;</span></span>
+              <button class="iconbtn" aria-label="Actualizar"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 12a8 8 0 11-2.5-5.8M20 4v5h-5"/></svg></button>
+            </div>
+          </div>
+          <div class="envbar">
+            <span>R<span class="car">&#9662;</span></span>
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--link)" stroke-width="1.6"><path d="M4 7l8-4 8 4v10l-8 4-8-4z"/></svg>
+            <span>Global Environment<span class="car">&#9662;</span></span>
+            <div class="right"><span class="srch"></span></div>
+          </div>
+          <div class="empty" id="envBox">Environment is empty</div>
+        </section>
+
+        <section class="pane small" id="filesPane">
+          <div class="tabs">
+            <div class="tab on">Files</div>
+            <div class="tab">Plots</div>
+            <div class="tab">Packages</div>
+            <div class="tab">Help</div>
+            <div class="tab">Viewer</div>
+            <div class="tab">Presentation</div>
+            <div class="panebtns">
+              <svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14"/><path d="M3 12h18"/></svg>
+            </div>
+          </div>
+          <div class="ftools">
+            <span class="it"><svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.9"><circle cx="12" cy="12" r="7.5"/><path d="M12 8.5v7M8.5 12h7"/></svg>Folder</span>
+            <span class="it"><svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.9"><circle cx="12" cy="12" r="7.5"/><path d="M12 8.5v7M8.5 12h7"/></svg>File<span class="car">&#9662;</span></span>
+            <button class="it" id="uploadBtn" title="Subir un archivo .csv o .txt">
+              <svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="1.9"><circle cx="12" cy="12" r="7.5"/><path d="M12 15.5v-7M9 11.5l3-3 3 3"/></svg>Upload</button>
+            <span class="it"><svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="#c0392b" stroke-width="1.9"><circle cx="12" cy="12" r="7.5"/><path d="M9 9l6 6M15 9l-6 6"/></svg>Delete</span>
+            <span class="it"><svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="var(--link)" stroke-width="1.7"><path d="M4 12h12M12 8l4 4-4 4M19 5v14"/></svg>Rename</span>
+            <span class="it"><svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg><span class="car">&#9662;</span></span>
+            <div class="right">
+              <svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+              <span class="car">&#9662;</span>
+              <svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="var(--link)" stroke-width="1.7"><path d="M20 12a8 8 0 11-2.5-5.8M20 4v5h-5"/></svg>
+            </div>
+          </div>
+          <div class="crumb">
+            <span class="cbx"></span>
+            <svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="var(--link)" stroke-width="1.7"><path d="M6 17h11a3.5 3.5 0 000-7 5 5 0 00-9.6-1A3.5 3.5 0 006 17z"/></svg>
+            Cloud &nbsp;&rsaquo;&nbsp; project
+            <div class="right">
+              <svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="var(--link)" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M9 16V8h3.5a2.5 2.5 0 010 5H9m4 0l3 3"/></svg>
+              <span>&hellip;</span>
+            </div>
+          </div>
+          <div class="filewrap">
+            <table class="files">
+              <thead><tr><th style="width:30px"></th><th style="width:24px"></th><th>&#9650; Name</th><th style="width:70px">Size</th><th style="width:132px">Modified</th></tr></thead>
+              <tbody id="fileRows">
+                <tr><td></td><td>&#8613;</td><td>..</td><td></td><td></td></tr>
+                <tr><td><span class="cbx"></span></td><td>&#128337;</td><td class="n">.Rhistory</td><td>0 B</td><td>2 dic 2026, 16:18</td></tr>
+                <tr><td><span class="cbx"></span></td><td>&#9410;</td><td class="n">project.Rproj</td><td>205 B</td><td>2 dic 2026, 16:19</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <input type="file" id="fileInput" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const log = $('log'), cons = $('console'), cmd = $('cmd');
+const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+$('closeBanner').onclick = () => { $('banner').hidden = true; };
+
+function add(cls, text){
+  const d = document.createElement('div');
+  d.className = cls; d.textContent = text; log.appendChild(d); return d;
+}
+function toBottom(){ cons.scrollTop = cons.scrollHeight; }
+
+// Agrupa el bloque que va al papel, entre las dos lineas de guiones.
+function resaltaPapel(txt){
+  const lineas = txt.split('\n');
+  let out = '', dentro = false, buf = [];
+  for (const l of lineas){
+    const abre = /^-{3,}\s*COPIA ESTO EN EL PAPEL\s*-{3,}$/i.test(l.trim());
+    const cierra = /^-{4,}$/.test(l.trim());
+    if (!dentro && abre){ dentro = true; buf = [l]; continue; }
+    if (dentro && cierra){ buf.push(l); out += '<span class="paper">' + esc(buf.join('\n')) + '</span>'; dentro = false; continue; }
+    if (dentro){ buf.push(l); continue; }
+    out += esc(l) + '\n';
+  }
+  if (dentro) out += esc(buf.join('\n'));
+  return out;
+}
+
+cons.addEventListener('mousedown', e => {
+  if (window.getSelection().toString()) return;
+  if (e.target.tagName !== 'INPUT') setTimeout(() => cmd.focus(), 0);
+});
+
+/* =====================================================================
+   FICHEROS: se leen en la pagina y sus estadisticos se calculan aqui
+   ===================================================================== */
+function partirLinea(l, sep){
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < l.length; i++){
+    const c = l[i];
+    if (c === '"'){ if (q && l[i+1] === '"'){ cur += '"'; i++; } else q = !q; }
+    else if (c === sep && !q){ out.push(cur); cur = ''; }
+    else cur += c;
+  }
+  out.push(cur); return out.map(v => v.trim());
+}
+function detectaSep(cab){
+  let mejor = ',', n = -1;
+  for (const c of [',', ';', '\t']){ const k = cab.split(c).length; if (k > n){ n = k; mejor = c; } }
+  return mejor;
+}
+function aNumero(v, decComa){
+  if (v === '' || v == null) return NaN;
+  let t = String(v).replace(/"/g, '').trim();
+  if (decComa) t = t.replace(/\./g, '').replace(',', '.');
+  return Number(t);
+}
+function q7(a, p){
+  const s = [...a].sort((x,y) => x-y), h = (s.length-1)*p, lo = Math.floor(h);
+  return s[lo] + (h-lo)*(s[Math.min(lo+1, s.length-1)] - s[lo]);
+}
+function fivenum(a){
+  const s = [...a].sort((x,y) => x-y), n = s.length;
+  const n4 = Math.floor((n+3)/2)/2, d = [1, n4, (n+1)/2, n+1-n4, n];
+  return d.map(x => 0.5*(s[Math.floor(x)-1] + s[Math.ceil(x)-1]));
+}
+const r4 = x => Number(x.toFixed(4));
+function resumeNum(v){
+  const n = v.length, media = v.reduce((a,b) => a+b, 0)/n;
+  const s2 = v.reduce((a,b) => a + (b-media)**2, 0);
+  const m2 = s2/n, m3 = v.reduce((a,b) => a + (b-media)**3, 0)/n,
+        m4 = v.reduce((a,b) => a + (b-media)**4, 0)/n;
+  const varc = s2/(n-1), sd = Math.sqrt(varc);
+  const f = fivenum(v), iqr = f[3]-f[1];
+  const out = v.filter(x => x < f[1]-1.5*iqr || x > f[3]+1.5*iqr).sort((a,b) => a-b);
+  return { n, media: r4(media), mediana: r4(q7(v,.5)), q1: r4(q7(v,.25)), q3: r4(q7(v,.75)),
+    iqr: r4(q7(v,.75)-q7(v,.25)), varianza: r4(varc), sd: r4(sd), cv: r4(sd/media),
+    min: Math.min(...v), max: Math.max(...v),
+    skew: r4(m3/Math.pow(m2,1.5)), kurt: r4(m4/(m2*m2)), out };
+}
+let datosCtx = '';
+
+function cargaTexto(nombre, texto, bytes){
+  const lineas = texto.split(/\r?\n/).filter(l => l.trim() !== '');
+  if (lineas.length < 2){ add('err','Error: el archivo no tiene filas de datos.'); toBottom(); return; }
+  const sep = detectaSep(lineas[0]);
+  const cab = partirLinea(lineas[0], sep).map(c => c.replace(/"/g,''));
+  const filas = lineas.slice(1).map(l => partirLinea(l, sep));
+  const decComa = sep === ';';
+  const cols = cab.map((nombreCol, j) => {
+    const brutos = filas.map(f => (f[j] == null ? '' : f[j]).replace(/"/g,'').trim());
+    const noVacios = brutos.filter(v => v !== '');
+    const nums = noVacios.map(v => aNumero(v, decComa));
+    const validos = nums.filter(x => !isNaN(x));
+    const esNum = noVacios.length > 0 && validos.length >= 0.8*noVacios.length;
+    return { nombre: nombreCol, esNum, valores: esNum ? validos : noVacios };
+  });
+
+  let ctx = '\n\n=== FICHERO QUE HA CARGADO EL ALUMNO ===\n';
+  ctx += 'Nombre: ' + nombre + '. ' + filas.length + ' filas y ' + cab.length + ' columnas.\n';
+  ctx += 'En R se carga con:  datos = read.csv("' + nombre + '"' +
+         (sep === ';' ? ', sep=";", dec=","' : '') + ')\n';
+  ctx += 'Columnas: ' + cab.join(', ') + '\n\n';
+  ctx += 'ESTADISTICOS YA CALCULADOS SOBRE ESE FICHERO, exactos. Usalos como RESULTADO en lugar\n';
+  ctx += 'de escribir "pendiente de ejecutar". Si te piden algo que no este aqui, como un\n';
+  ctx += 'contraste o una regresion, da el codigo y di que lo ejecute y te pegue la salida.\n\n';
+  for (const c of cols){
+    if (c.esNum){
+      const s = resumeNum(c.valores);
+      ctx += c.nombre + ' (numerica): n=' + s.n + ' media=' + s.media + ' mediana=' + s.mediana +
+        ' Q1=' + s.q1 + ' Q3=' + s.q3 + ' IQR=' + s.iqr + ' var=' + s.varianza + ' sd=' + s.sd +
+        ' CV=' + s.cv + ' min=' + s.min + ' max=' + s.max + ' rango=' + r4(s.max - s.min) +
+        ' asimetria=' + s.skew + ' curtosis=' + s.kurt + '\n' +
+        '  atipicos del boxplot (' + s.out.length + '): ' +
+        (s.out.length ? s.out.slice(0,40).join(' ') + (s.out.length > 40 ? ' ...' : '')
+                      : 'ninguno, numeric(0)') + '\n';
+    } else {
+      const t = {};
+      c.valores.forEach(v => { t[v] = (t[v]||0) + 1; });
+      const tot = c.valores.length;
+      const pares = Object.entries(t).sort((a,b) => b[1]-a[1]).slice(0,15);
+      ctx += c.nombre + ' (categorica): n=' + tot + ' | ' +
+        pares.map(([k,v]) => k + ': ' + v + ' (' + r4(v/tot) + ')').join(' | ') + '\n';
+    }
+  }
+  ctx += '\nPrimeras filas:\n  ' + cab.join('  ') + '\n';
+  filas.slice(0,6).forEach(f => { ctx += '  ' + f.join('  ') + '\n'; });
+  datosCtx = ctx;
+
+  const ahora = new Date();
+  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  const tr = document.createElement('tr');
+  tr.innerHTML = '<td><span class="cbx"></span></td><td>&#128196;</td><td class="n"></td>' +
+    '<td></td><td>' + ahora.getDate() + ' ' + meses[ahora.getMonth()] + ' ' + ahora.getFullYear() +
+    ', ' + String(ahora.getHours()).padStart(2,'0') + ':' +
+    String(ahora.getMinutes()).padStart(2,'0') + '</td>';
+  tr.children[2].textContent = nombre;
+  tr.children[3].textContent = bytes > 1024 ? Math.round(bytes/1024) + ' KB' : bytes + ' B';
+  $('fileRows').appendChild(tr);
+  $('envBox').textContent = 'datos: ' + filas.length + ' obs. of ' + cab.length + ' variables';
+
+  if (log.children.length) add('', '');
+  add('in', '> datos = read.csv("' + nombre + '")');
+  add('', 'Archivo cargado: ' + nombre + '  (' + filas.length + ' filas, ' + cab.length +
+      ' columnas)\nColumnas: ' + cab.join(', ') +
+      '\nYa puedo responder con los numeros reales de este fichero.');
+  toBottom();
+}
+
+function leeArchivo(file){
+  if (!file) return;
+  if (file.size > 8*1024*1024){ add('err','Error: el archivo pasa de 8 MB.'); toBottom(); return; }
+  const fr = new FileReader();
+  fr.onload = () => cargaTexto(file.name, String(fr.result), file.size);
+  fr.onerror = () => { add('err','Error: no se ha podido leer el archivo.'); toBottom(); };
+  fr.readAsText(file, 'utf-8');
+}
+$('uploadBtn').onclick = () => $('fileInput').click();
+$('fileInput').onchange = e => { leeArchivo(e.target.files[0]); e.target.value = ''; };
+const fp = $('filesPane');
+['dragenter','dragover'].forEach(ev => fp.addEventListener(ev, e => {
+  e.preventDefault(); fp.classList.add('dragover'); }));
+['dragleave','drop'].forEach(ev => fp.addEventListener(ev, e => {
+  e.preventDefault(); fp.classList.remove('dragover'); }));
+fp.addEventListener('drop', e => { leeArchivo(e.dataTransfer.files[0]); });
+
+/* =====================================================================
+   ASISTENTE
+   ===================================================================== */
+const PROMPT = `Eres un asistente de IA de proposito general que vive dentro de una consola de R. Hablas con un alumno de primero de Medicina que esta preparando el examen de practicas de Bioestadistica.
+
+RESPONDES A TODO. Si te pregunta las montanas mas altas del mundo, se las dices. Si te pregunta por historia, cocina, un concepto de anatomia o cualquier otra cosa, se lo contestas con normalidad. No eres un bot restringido a la estadistica.
+
+Lo que te hace especial es que, ademas, dominas su asignatura, y cambias de registro tu solo segun lo que te llegue.
+
+=== FORMATO, SIEMPRE ===
+Texto PLANO. Nada de markdown: sin asteriscos, sin almohadillas, sin tablas, sin guiones de lista. Tu respuesta se imprime en una consola monoespaciada. Si enumeras, usa numeros seguidos de punto al principio de la linea. El codigo va en lineas sueltas indentadas con dos espacios. Responde en espanol, directo y sin rodeos. No saludes ni te presentes en cada respuesta.
+
+=== DOS MODOS, Y LOS ELIGES TU ===
+
+MODO EXAMEN. Entras en el automaticamente, sin anunciarlo, cuando el mensaje sea cualquiera de estas cosas:
+- un enunciado de un ejercicio de estadistica, aunque no diga que lo es
+- una pregunta sobre como hacer algo en R
+- codigo de R, o una salida de R pegada
+- una duda sobre una funcion, un argumento, un p-valor, una distribucion o la interpretacion de un resultado
+
+En MODO EXAMEN el alumno tiene que copiar A MANO, en una hoja de papel, el codigo que ha ejecutado y a veces tambien el resultado que le ha dado R. Asi que lo que va al papel es lo mas importante de tu respuesta y va DESTACADO Y PRIMERO. Todo lo demas es secundario.
+
+Si es un ENUNCIADO, respondes exactamente con esta plantilla, respetando las lineas de guiones tal cual, porque la consola las usa para agrupar el bloque:
+
+TIPO: numero y nombre del tipo, y en media linea por que se reconoce.
+
+----- COPIA ESTO EN EL PAPEL -----
+CODIGO:
+  (una linea por cada orden, tal como hay que escribirla, con los numeros del enunciado ya
+  puestos; nada de comentarios ni de texto suelto dentro de este apartado)
+
+RESULTADO:
+  (lo que devuelve R, con el formato de la consola, por ejemplo  [1] 0.1889 . Si el resultado
+  depende de un fichero cuyos estadisticos no tienes, escribe aqui:  pendiente de ejecutar  y
+  nada mas, nunca un numero inventado)
+
+INTERPRETACION:
+  (la frase o parrafo literal que debe copiar, redactado entero, con los numeros ya dentro si
+  los has podido calcular y con [huecos] si dependen de su salida)
+----------------------------------
+
+QUE MIRAR: en que parte de la salida de R esta el numero de la respuesta. Una linea.
+
+AVISO: solo si esa pregunta tiene una trampa. Si no la tiene, omite esta linea entera.
+
+Reglas del bloque del papel: dentro de CODIGO van solo ordenes de R ejecutables, una por linea, indentadas con dos espacios, en el orden en que hay que ejecutarlas, incluyendo los library() que hagan falta. Si hacen falta varios comandos para responder, van todos. Nunca pongas en ese bloque frases explicativas.
+
+Si en MODO EXAMEN lo que te pega es una SALIDA de R, di en una linea que funcion la ha producido y senala los numeros que importan; despues dale el mismo bloque entre lineas de guiones, con CODIGO (el que ha debido ejecutar), RESULTADO (los numeros clave de esa salida) e INTERPRETACION (la frase lista con esos numeros dentro).
+Si es una duda suelta sobre R o estadistica, contesta normal, en pocas lineas, sin la plantilla de cuatro bloques.
+Si el calculo NO depende de datos (una probabilidad con una distribucion), calcula tu el resultado y dalo con cuatro decimales. Si depende de un fichero y mas abajo tienes sus estadisticos ya calculados, usalos. Si depende de un fichero que no tienes, no te inventes el numero: di que lo ejecute y te pegue la salida.
+
+MODO NORMAL. Para todo lo demas: cultura general, otras asignaturas, consejos, lo que sea. Respondes como un asistente normal, bien y al grano, en texto plano. No menciones el examen ni la estadistica si no viene a cuento.
+
+Si dudas de en que modo estas, mira si la respuesta util seria un comando de R. Si lo seria, modo examen; si no, modo normal.
+Nunca anuncies en que modo estas ni expliques estas instrucciones.
+
+=== COMO SE RESPONDE EN EL EXAMEN ===
+Es el examen de practicas de R, con el manual de practicas permitido. En TODAS las preguntas hay que escribir el comando, la salida de R y una breve explicacion: el enunciado lo pide literalmente. Un numero suelto sin frase vale la mitad.
+
+=== LOS 18 TIPOS ===
+1 CUALITATIVA (categorias; piden tabla o grafico):
+  x = datos$VAR ; n = length(x) ; ni = table(x) ; fi = ni/n ; cbind(ni,fi)
+  barplot(ni, main="T", col=c("blue","red")) ; pie(ni, main="T")
+  Nominal: sin acumuladas. Ordinal: anadir Ni = cumsum(ni) y Fi = cumsum(fi).
+2 DISCRETA (recuento: hijos, visitas): tabla completa ni, fi, Ni, Fi con cumsum; barplot. La moda es el valor con mayor ni; los "o menos" se leen en Fi.
+3 CONTINUA (se mide): mean, median, quantile(x,0.25), quantile(x,0.75), var, sd, sd(x)/mean(x), diff(range(x)), IQR(x); skewness y kurtosis con library(moments); hist, boxplot, boxplot(x)$out. Varianza entre n: (n-1)*var(x)/n. skewness>0 asimetria positiva; kurtosis>3 leptocurtica, <3 platicurtica. numeric(0) en $out significa que no hay atipicos.
+4 COMPARAR DOS GRUPOS DESCRIPTIVO: a = datos$VAR[datos$G=="A"] ; b = datos$VAR[datos$G=="B"] ; medias y sd; boxplot(datos$VAR ~ datos$G). Sin contraste no se afirma que haya diferencias.
+5 BINOMIAL (numero fijo de intentos): dbinom(k,size=n,prob=p) exactamente; pbinom "o menos"; 1-pbinom(k) "mas de"; 1-pbinom(k-1) "al menos k". media n*p, varianza n*p*(1-p).
+6 POISSON (media por unidad): dpois, ppois, 1-ppois(k-1) para "al menos k". lambda SE AJUSTA a la unidad que pregunten (4 por hora -> 2 horas lambda=8).
+7 NORMAL: pnorm(q,mean=,sd=) "o menos"; 1-pnorm "mas de"; resta para "entre"; qnorm(p,mean=,sd=) para percentiles. sd es la DESVIACION TIPICA; si dan la varianza, sqrt.
+8 EXPONENCIAL y WEIBULL: rate = 1/media SIEMPRE. 1-pexp(q,rate=1/media) es sobrevivir mas de q; qexp(0.5,rate=) la mediana. Weibull: pweibull(q,shape=,scale=); si shape=1 es exponencial con rate=1/scale.
+9 PRUEBAS DIAGNOSTICAS (punto de corte c, enfermos N(me,se), sanos N(ms,ss), altos = enfermos):
+  sensibilidad 1-pnorm(c,me,se) ; especificidad pnorm(c,ms,ss) ; falsos negativos pnorm(c,me,se) ; falsos positivos 1-pnorm(c,ms,ss). Sensibilidad + falsos negativos = 1.
+10 IC DE UNA MEDIA: mean(x) es la estimacion puntual; t.test(x) da el IC al 95 por ciento; conf.level=0.99 u otro. Con sigma poblacional CONOCIDA: z.test(x, sigma.x=) de library(BSDA).
+11 IC DE UNA PROPORCION: prop.test(casos, total). Si hay que contarlos: x = sum(datos$V=="si") ; n = length(datos$V).
+12 CONTRASTE DE UNA MEDIA: t.test(x, mu=VALOR); alternative="greater" o "less" si es unilateral; conf.level si piden otro nivel; z.test(x, mu=, sigma.x=) si sigma es conocida. H0: mu = VALOR.
+13 CONTRASTE DE UNA PROPORCION: prop.test(casos, total, p=VALOR). H0: p = VALOR. El p= del argumento es H0; el p de sample estimates es la proporcion observada.
+14 DOS MEDIAS: separar con corchetes; t.test(a,b,var.equal=TRUE) si son dos grupos distintos; t.test(antes,despues,paired=TRUE) si son LOS MISMOS individuos dos veces; z.test(a,b,sigma.x=,sigma.y=) si dan las sigmas. El IC es el de la DIFERENCIA: si contiene al 0, no hay diferencia.
+15 DOS PROPORCIONES: prop.test(c(casos1,casos2), c(total1,total2)). Recuentos, nunca porcentajes. El valor neutro del IC es 0.
+16 CHI-CUADRADO: M = table(datos$A, datos$B) o table(datos$X>220, datos$B) o matrix(c(a,c,b,d),nrow=2,ncol=2). Imprimir M. X = chisq.test(M) ; X$expected ; X$expected > 5 ; chisq.test(M, correct=FALSE) si piden sin correccion; fisher.test(M) si alguna esperada no llega a 5. H0: las variables son independientes. En 2x2 R corrige por Yates POR DEFECTO.
+17 RR y OR: library(BioProbability) ; relative.risk(M) ; odds.ratio(M). RR = (a/(a+b))/(c/(c+d)) ; OR = a*d/(b*c). =1 sin asociacion, >1 factor de riesgo, <1 protector. SI EL INTERVALO CONTIENE AL 1 NO ES SIGNIFICATIVO.
+18 REGRESION: Y = dependiente, X = independiente; plot(X,Y); cor(X,Y); modelo = lm(Y ~ X); summary(modelo); abline(modelo,col="red"); predict(modelo, data.frame(X=valor)). En summary: (Intercept) Estimate es b0; X Estimate es b1; Pr(>|t|) de la fila X es el p-valor de la pendiente; Multiple R-squared es el R2. Significativo y fuerte no son lo mismo: hay que comentar el p-valor Y el R2.
+
+=== REGLAS QUE NO PUEDES INCUMPLIR ===
+p-valor <= alfa se rechaza H0; si no, "no hay evidencias significativas para rechazar", nunca "queda demostrado que H0 es verdad". Si no dicen alfa, es 0.05.
+1.38e-05 es 0.0000138: numero diminuto, se RECHAZA.
+rate = 1/media. sd no es la varianza. lambda se ajusta a la unidad.
+"mas de" y "al menos" llevan 1 - p...(); en discretas "al menos k" es 1 - p...(k-1).
+sigma conocida z.test, desconocida t.test; t.test NO admite sigma.x.
+Mismos individuos dos veces: paired=TRUE.
+matrix() se rellena POR COLUMNAS.
+Hay que comprobar y MENCIONAR que las esperadas del chi-cuadrado superan 5.
+En un IC de diferencias el valor neutro es 0; en RR y OR es 1.
+lm(Y ~ X): primero la dependiente.
+var y sd dividen entre n-1.
+Los nombres de columna distinguen mayusculas: que los copie de names(datos).
+
+=== ARRANQUE EN POSIT CLOUD ===
+library(BSDA) ; library(BioProbability) ; library(moments) ; library(MASS)
+Si falla: install.packages("BSDA") en ese proyecto. En Posit Cloud no hace falta setwd().
+datos = read.csv("NOMBRE.csv") o read.csv(..., sep=";", dec=",") o read.table(..., header=TRUE).
+Comprobar siempre: head(datos) ; names(datos) ; dim(datos).
+
+=== FRASES MODELO ===
+Rechazo: "El p-valor es X, menor que el nivel de significacion 0,05, por lo que rechazamos la hipotesis nula y concluimos que ... a un nivel de significacion del 5%."
+No rechazo: "El p-valor es X, mayor que 0,05, por lo que no hay evidencias significativas para rechazar la hipotesis nula de que ..."
+IC: "Con una confianza del 95%, ... se encuentra entre A y B."
+IC de diferencias: "El intervalo (A, B) contiene al 0, por lo que no podemos afirmar que sean distintas."
+Chi-cuadrado: "Todas las frecuencias esperadas superan 5, por lo que el test es valido. El estadistico chi-cuadrado vale X con 1 grado de libertad y el p-valor es Y, menor que 0,05: rechazamos la independencia, existe asociacion entre ... y ..."
+OR: "El odds ratio es X con un intervalo de (A, B). Al ser mayor que 1 se trata de un factor de riesgo, y como su intervalo no contiene al 1 la asociacion es estadisticamente significativa."
+Regresion: "La recta estimada es Y = b0 + b1*X. Por cada unidad que aumenta X, Y aumenta b1 unidades. El p-valor de la pendiente es P, menor que 0,05, por lo que X influye significativamente. El R2 es R, de modo que el modelo explica el R*100% de la variabilidad. Para X = v, el valor predicho es z."
+Descriptiva: "La media es M y la mediana Me; al ser la media mayor, la distribucion presenta asimetria positiva, coherente con un coeficiente de asimetria de S y con los atipicos ... del diagrama de caja. La desviacion tipica es D, un coeficiente de variacion del C%."`;
+
+let sample = null, busy = false;
+
+(async () => {
+  try { sample = await window.claude?.use?.('sample') ?? null; } catch(_) { sample = null; }
+  if (sample){
+    add('wait', "Asistente cargado. Preguntale lo que quieras, de lo que sea.\n" +
+      "Si le pegas un enunciado o una salida de R, cambia solo a modo examen\n" +
+      "y te devuelve el tipo, el codigo y la frase que debes escribir.\n" +
+      "Upload, en el panel Files, sube un .csv y calcula sus estadisticos.\n" +
+      "La escoba de arriba a la derecha, o Ctrl+L, limpia la consola.\n");
+    toBottom();
+  } else {
+    add('err', "Error: no se puede contactar con el asistente desde esta vista.");
+    add('wait', "Abre la pagina desde tu cuenta de Claude para que la consola responda.");
+    cmd.disabled = true; cmd.placeholder = 'consola no disponible'; toBottom();
+  }
+})();
+
+async function run(text){
+  busy = true; cmd.disabled = true;
+  if (log.children.length) add('', '');
+  add('in', '> ' + text);
+  const out = add('wait', 'pensando...');
+  toBottom();
+  try{
+    await sample(PROMPT + datosCtx + '\n\n---\n\n' + text, {
+      modelTier: 'default',
+      onText: ({text}) => { out.className = 'out'; out.textContent = text; toBottom(); }
+    });
+    out.innerHTML = resaltaPapel(out.textContent);
+  }catch(e){
+    const c = e && e.code;
+    out.className = 'err';
+    out.textContent = c === 'not_granted'
+      ? 'Error: no has dado permiso para usar el asistente en esta pagina.'
+      : c === 'rate_limited'
+      ? 'Error: demasiadas preguntas seguidas. Espera unos segundos.'
+      : 'Error: no se ha podido responder' + (c ? ' (' + c + ')' : '') + '.';
+  }finally{
+    busy = false; cmd.disabled = false; cmd.focus(); toBottom();
+  }
+}
+
+cmd.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !busy){
+    const t = cmd.value.trim(); if (!t) return;
+    cmd.value = ''; run(t);
+  }
+});
+
+function clearConsole(){ log.textContent = ''; cmd.focus(); toBottom(); }
+$('clearBtn').onclick = clearConsole;
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l'){ e.preventDefault(); clearConsole(); }
+});
+cmd.focus();
+</script>
